@@ -7,21 +7,43 @@ import { buildPlayScoreRes } from '../Scripts/core/noteScore.js';
 import { SimaiRenderer } from '../Scripts/render/simaiRenderer.js';
 import { normalizeRenderSettings } from '../Scripts/render/defaultRenderSettings.js';
 import { loadSkinImages, DEFAULT_SKIN_BASE_URL } from '../Scripts/render/skinLoader.js';
-import { parsePreviewUrl, normalizePreviewChart } from './api.js';
+import { parsePreviewUrl } from './api.js';
 import { MiniPreviewTrack } from './miniPreview.js';
 import { CodeFollowPanel } from './codeFollow.js';
 
 // =========================================================
-// 輕量無狀態音效引擎（僅載入 Answer / 判定音效 + 選配暫時 BGM）
+// 無狀態 WMCX 完整音效引擎（自動偵測 OGG / WAV，支援 iOS Safari）
 // =========================================================
 class LiteSfxEngine {
     constructor() {
         this.ctx = null;
         this.buffers = new Map();
+        this.longSources = new Map();
         this.enabled = true;
-        this.bgmBuffer = null;
-        this.bgmSource = null;
         this.loadingPromise = null;
+        this._preferredExts = this._detectPreferredExts();
+        this._setupUnlockHooks();
+    }
+
+    _detectPreferredExts() {
+        try {
+            const a = document.createElement('audio');
+            if (a && typeof a.canPlayType === 'function' && a.canPlayType('audio/ogg; codecs="vorbis"')) {
+                return ['ogg', 'wav'];
+            }
+        } catch (_) {}
+        // iOS / iPadOS / macOS Safari 優先載入 wav
+        return ['wav', 'ogg'];
+    }
+
+    _setupUnlockHooks() {
+        const unlock = () => {
+            this.ensureContext();
+            this.loadSfx();
+        };
+        for (const ev of ['pointerdown', 'touchstart', 'keydown']) {
+            window.addEventListener(ev, unlock, { once: true, capture: true, passive: true });
+        }
     }
 
     ensureContext() {
@@ -35,34 +57,64 @@ class LiteSfxEngine {
         return this.ctx;
     }
 
+    async _decodeBuffer(ctx, ab) {
+        return await new Promise((resolve, reject) => {
+            const ret = ctx.decodeAudioData(ab.slice(0), resolve, reject);
+            if (ret && typeof ret.then === 'function') {
+                ret.then(resolve, reject);
+            }
+        });
+    }
+
     async loadSfx() {
         if (this.loadingPromise) return this.loadingPromise;
         this.loadingPromise = (async () => {
             const ctx = this.ensureContext();
             if (!ctx) return;
             const base = new URL('../Sounds/', import.meta.url).href;
-            const keys = ['answer', 'judge', 'judge_break', 'judge_ex', 'slide', 'touch', 'hanabi'];
+            const keys = [
+                'answer',
+                'judge',
+                'judge_break',
+                'judge_ex',
+                'break',
+                'break_slide',
+                'break_slide_start',
+                'slide',
+                'touch',
+                'hanabi',
+                'touchHold_riser',
+                'clock',
+            ];
             await Promise.all(keys.map(async (key) => {
-                try {
-                    const res = await fetch(`${base}${key}.ogg`);
-                    if (!res.ok) return;
-                    const ab = await res.arrayBuffer();
-                    const decoded = await ctx.decodeAudioData(ab);
-                    this.buffers.set(key, decoded);
-                } catch (_) {}
+                for (const ext of this._preferredExts) {
+                    try {
+                        const res = await fetch(`${base}${key}.${ext}`);
+                        if (!res.ok) continue;
+                        const ab = await res.arrayBuffer();
+                        const decoded = await this._decodeBuffer(ctx, ab);
+                        if (decoded) {
+                            this.buffers.set(key, decoded);
+                            return;
+                        }
+                    } catch (_) {}
+                }
             }));
         })();
         return this.loadingPromise;
     }
 
-    playBuffer(key, delaySec = 0) {
+    playBuffer(key, delaySec = 0, gainVal = 0.85) {
         if (!this.enabled || !this.ctx) return;
-        const buf = this.buffers.get(key) || this.buffers.get('answer');
+        const buf = this.buffers.get(key) || (key !== 'answer' ? this.buffers.get('answer') : null);
         if (!buf) return;
         try {
             const src = this.ctx.createBufferSource();
             src.buffer = buf;
-            src.connect(this.ctx.destination);
+            const gain = this.ctx.createGain();
+            gain.gain.value = gainVal;
+            src.connect(gain);
+            gain.connect(this.ctx.destination);
             const when = this.ctx.currentTime + Math.max(0, delaySec);
             src.start(when);
         } catch (_) {}
@@ -70,56 +122,79 @@ class LiteSfxEngine {
 
     queueSound(note, targetOffsetSec = 0) {
         if (!this.enabled || !this.ctx || !note) return;
-        if (targetOffsetSec < -0.08 || targetOffsetSec > 0.25) return;
+        if (targetOffsetSec < -0.06 || targetOffsetSec > 0.25) return;
         const delay = Math.max(0, targetOffsetSec);
+
+        if (note.type === 'slide') {
+            if (note.isBreak) {
+                this.playBuffer('break_slide', delay, 0.9);
+            } else {
+                this.playBuffer('slide', delay, 0.8);
+            }
+            return;
+        }
+
+        // Answer 音（所有非 Slide 判定點皆疊加）
+        this.playBuffer('answer', delay, 0.72);
+
         if (note.isBreak) {
-            this.playBuffer('judge_break', delay);
+            this.playBuffer('judge_break', delay, 0.9);
+            this.playBuffer('break', delay, 0.85);
         } else if (note.isEx) {
-            this.playBuffer('judge_ex', delay);
+            this.playBuffer('judge_ex', delay, 0.85);
         } else if (note.type === 'touch' || note.type === 'touchHold') {
-            this.playBuffer(note.isHanabi ? 'hanabi' : 'touch', delay);
-        } else if (note.type === 'slide') {
-            this.playBuffer('slide', delay);
+            this.playBuffer('touch', delay, 0.85);
         } else {
-            this.playBuffer('answer', delay);
+            this.playBuffer('judge', delay, 0.85);
+        }
+
+        if (note.isHanabi) {
+            this.playBuffer('hanabi', delay, 0.8);
         }
     }
 
     queueSoundSingle(key, targetOffsetSec = 0) {
         if (!this.enabled || !this.ctx) return;
-        if (targetOffsetSec < -0.08 || targetOffsetSec > 0.25) return;
-        this.playBuffer(key === 'clock' ? 'answer' : key, Math.max(0, targetOffsetSec));
+        if (targetOffsetSec < -0.06 || targetOffsetSec > 0.25) return;
+        this.playBuffer(key, Math.max(0, targetOffsetSec), 0.8);
     }
 
-    startLongSound() {}
-    stopLongSound() {}
-
-    async loadTemporaryBgm(file) {
-        const ctx = this.ensureContext();
-        if (!ctx || !file) return;
-        const ab = await file.arrayBuffer();
-        this.bgmBuffer = await ctx.decodeAudioData(ab);
-    }
-
-    startBgm(offsetSec, rate = 1.0) {
-        this.stopBgm();
-        if (!this.ctx || !this.bgmBuffer) return;
-        if (offsetSec >= this.bgmBuffer.duration) return;
+    startLongSound(id, key, offsetSec = 0) {
+        if (!this.enabled || !this.ctx || !id || this.longSources.has(id)) return;
+        const buf = this.buffers.get(key);
+        if (!buf) return;
         try {
             const src = this.ctx.createBufferSource();
-            src.buffer = this.bgmBuffer;
-            src.playbackRate.value = rate;
-            src.connect(this.ctx.destination);
-            src.start(0, Math.max(0, offsetSec));
-            this.bgmSource = src;
+            src.buffer = buf;
+            const gain = this.ctx.createGain();
+            gain.gain.value = 0.75;
+            src.connect(gain);
+            gain.connect(this.ctx.destination);
+            const startAt = Math.max(0, offsetSec);
+            if (startAt < buf.duration) {
+                src.start(0, startAt);
+                this.longSources.set(id, src);
+                src.onended = () => {
+                    if (this.longSources.get(id) === src) {
+                        this.longSources.delete(id);
+                    }
+                };
+            }
         } catch (_) {}
     }
 
-    stopBgm() {
-        if (this.bgmSource) {
-            try { this.bgmSource.stop(); } catch (_) {}
-            this.bgmSource = null;
+    stopLongSound(id) {
+        const src = this.longSources.get(id);
+        if (!src) return;
+        this.longSources.delete(id);
+        try { src.stop(); } catch (_) {}
+    }
+
+    stopAllLongSounds() {
+        for (const src of this.longSources.values()) {
+            try { src.stop(); } catch (_) {}
         }
+        this.longSources.clear();
     }
 }
 
@@ -147,13 +222,6 @@ const hsRange = document.getElementById('hsRange');
 const hsValue = document.getElementById('hsValue');
 const sfxToggleBtn = document.getElementById('sfxToggleBtn');
 const sensorToggleBtn = document.getElementById('sensorToggleBtn');
-const bgmInput = document.getElementById('bgmInput');
-const bgmLabel = document.getElementById('bgmLabel');
-const pastePanel = document.getElementById('pastePanel');
-const pasteTextarea = document.getElementById('pasteTextarea');
-const toggleInputBtn = document.getElementById('toggleInputBtn');
-const closePasteBtn = document.getElementById('closePasteBtn');
-const loadPasteBtn = document.getElementById('loadPasteBtn');
 const codeToggleBtn = document.getElementById('codeToggleBtn');
 const codePanel = document.getElementById('codePanel');
 const codeScroll = document.getElementById('codeScroll');
@@ -191,7 +259,6 @@ let isSliding = false;
 let wasPlayingBeforeDrag = false;
 let rafId = null;
 let lastTickMs = null;
-
 let currentSimaiText = '';
 
 const codeFollow = new CodeFollowPanel({
@@ -245,8 +312,7 @@ function formatTime(sec) {
 
 function getDuration() {
     const chartEnd = Number.isFinite(decoded?.endTime) ? decoded.endTime : 0;
-    const bgmEnd = sfx.bgmBuffer ? sfx.bgmBuffer.duration : 0;
-    return Math.max(1, chartEnd + 1.5, bgmEnd);
+    return Math.max(1, chartEnd + 1.5);
 }
 
 function syncCanvasSize() {
@@ -323,7 +389,7 @@ function stopPlayback() {
         rafId = null;
     }
     lastTickMs = null;
-    sfx.stopBgm();
+    sfx.stopAllLongSounds();
     playPauseBtn.textContent = '▶ 播放';
     if (codePlayPauseBtn) codePlayPauseBtn.textContent = '▶';
     renderFrame(0, { skipAudioQueue: true });
@@ -350,7 +416,7 @@ function tick() {
 async function startPlayback() {
     if (!decoded?.notes?.length) return;
     sfx.ensureContext();
-    sfx.loadSfx();
+    await sfx.loadSfx();
 
     const dur = getDuration();
     if (currentTime >= dur - 0.05) {
@@ -361,7 +427,6 @@ async function startPlayback() {
     lastTickMs = performance.now();
     playPauseBtn.textContent = '⏸ 暫停';
     if (codePlayPauseBtn) codePlayPauseBtn.textContent = '⏸';
-    sfx.startBgm(currentTime, settings.playbackSpeed);
     renderFrame(0, { skipAudioQueue: true });
     rafId = requestAnimationFrame(tick);
 }
@@ -369,9 +434,7 @@ async function startPlayback() {
 function seekTo(nextSec) {
     const dur = getDuration();
     currentTime = Math.min(dur, Math.max(0, nextSec));
-    if (playing) {
-        sfx.startBgm(currentTime, settings.playbackSpeed);
-    }
+    sfx.stopAllLongSounds();
     renderFrame(0, { skipAudioQueue: true });
 }
 
@@ -429,8 +492,6 @@ function applyChart(chart, options = {}) {
 
     currentTime = Number.isFinite(options.startTime) ? options.startTime : 0;
     currentSimaiText = chart.simai;
-    pasteTextarea.value = chart.simai;
-    pastePanel.hidden = true;
     statusOverlay.hidden = true;
 
     codeFollow.setChart(chart.simai, decoded?.indexToTime || []);
@@ -451,7 +512,8 @@ async function loadFromCurrentUrl() {
         if (chart) {
             applyChart(chart, options);
         } else {
-            pastePanel.hidden = false;
+            statusOverlay.textContent = '請透過書籤或 URL API（#import=...）開啟譜面預覽';
+            statusOverlay.hidden = false;
         }
     } catch (err) {
         console.error('[Preview] URL API 解析失敗:', err);
@@ -491,7 +553,6 @@ timelineSlider.addEventListener('change', endSlide);
 
 rateSelect.addEventListener('change', () => {
     settings.playbackSpeed = Number(rateSelect.value) || 1;
-    if (playing) sfx.startBgm(currentTime, settings.playbackSpeed);
 });
 
 hsRange.addEventListener('input', () => {
@@ -506,7 +567,9 @@ sfxToggleBtn.addEventListener('click', () => {
     sfx.enabled = !sfx.enabled;
     sfxToggleBtn.classList.toggle('active', sfx.enabled);
     sfxToggleBtn.textContent = sfx.enabled ? '音效 ON' : '音效 OFF';
-    if (sfx.enabled) {
+    if (!sfx.enabled) {
+        sfx.stopAllLongSounds();
+    } else {
         sfx.ensureContext();
         sfx.loadSfx();
     }
@@ -518,25 +581,6 @@ sensorToggleBtn.addEventListener('click', () => {
     renderFrame(0, { skipAudioQueue: true });
 });
 
-bgmInput.addEventListener('change', async () => {
-    const file = bgmInput.files?.[0];
-    if (!file) return;
-    try {
-        bgmLabel.textContent = '♪ 載入中...';
-        await sfx.loadTemporaryBgm(file);
-        bgmLabel.textContent = `♪ ${file.name.slice(0, 14)}`;
-        miniPreview.setChart(decoded?.notes || [], decoded?.tags || [], getDuration(), decoded?.bpm || 120);
-        if (playing) sfx.startBgm(currentTime, settings.playbackSpeed);
-        updateTimelineUI();
-    } catch (err) {
-        bgmLabel.textContent = '♪ 音檔失敗';
-        console.warn('[Preview] 暫時音檔解碼失敗:', err);
-    }
-});
-
-toggleInputBtn.addEventListener('click', () => {
-    pastePanel.hidden = !pastePanel.hidden;
-});
 codeToggleBtn.addEventListener('click', () => {
     setCodePanelVisible(codePanel.hidden);
 });
@@ -551,14 +595,6 @@ copyCodeBtn.addEventListener('click', async () => {
         copyCodeBtn.textContent = '已複製';
         setTimeout(() => { copyCodeBtn.textContent = orig; }, 1200);
     } catch (_) {}
-});
-closePasteBtn.addEventListener('click', () => {
-    pastePanel.hidden = true;
-});
-loadPasteBtn.addEventListener('click', () => {
-    const text = pasteTextarea.value.trim();
-    if (!text) return;
-    applyChart(normalizePreviewChart({ title: 'Pasted Chart', diff: 'MASTER', simai: text }));
 });
 
 window.addEventListener('keydown', (e) => {

@@ -21,11 +21,6 @@
             <div class="header-actions">
                 <a id="sourceLink" class="icon-btn" target="_blank" rel="noopener noreferrer" hidden title="開啟來源頁面">來源 ↗</a>
                 <button id="codeToggleBtn" type="button" class="icon-btn" title="顯示／隱藏跟隨高亮代碼區">代碼</button>
-                <label class="icon-btn" title="載入暫時本機音檔（不儲存）">
-                    <span id="bgmLabel">♪ 音檔</span>
-                    <input id="bgmInput" type="file" accept="audio/*" hidden>
-                </label>
-                <button id="toggleInputBtn" type="button" class="icon-btn">貼上</button>
             </div>
         </header>
 
@@ -39,21 +34,6 @@
                         <canvas id="previewCanvas"></canvas>
                         <div id="statusOverlay" class="status-overlay" hidden></div>
                     </div>
-
-                    <!-- 空狀態 / 手動貼上 simai 面板 -->
-                    <section id="pastePanel" class="paste-panel" hidden>
-                        <div class="paste-card">
-                            <div class="paste-card-head">
-                                <h2>載入 simai 譜面（無狀態預覽）</h2>
-                                <button id="closePasteBtn" type="button" class="icon-btn">關閉</button>
-                            </div>
-                            <p class="paste-hint">可直接透過網址 <code>#import=&lt;payload&gt;</code> 傳入譜面，或在下方貼上 simai 文字立即預覽（不寫入任何專案與帳號資料）。</p>
-                            <textarea id="pasteTextarea" placeholder="貼上 simai 譜面文字，例如 (150){4}1,2,3,4,E"></textarea>
-                            <div class="paste-actions">
-                                <button id="loadPasteBtn" type="button" class="primary-btn">載入預覽</button>
-                            </div>
-                        </div>
-                    </section>
                 </main>
 
                 <!-- 可選跟隨播放高亮代碼區（預設隱藏） -->
