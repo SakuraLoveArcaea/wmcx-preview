@@ -11,10 +11,25 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'src', 'bookmarklet.js'), 'utf8');
 const PREVIEW_URL = 'http://127.0.0.1:4173/preview/';
 
-function createSandbox({ hostname = 'mai-notes.com', href = 'https://mai-notes.com/player/test-id', title = 'Test - maiノーツ', simai = '', dataset = {} } = {}) {
+function createSandbox({ hostname = 'mai-notes.com', href = 'https://mai-notes.com/player/test-id', title = 'Test - maiノーツ', simai = '', dataset = {}, allowPopup = true } = {}) {
     let navigatedUrl = '';
+    let openedTabUrl = '';
+    let openedNewTab = false;
     const alerts = [];
     const sandbox = {
+        window: {
+            open(_url, target) {
+                if (!allowPopup) return null;
+                openedNewTab = target === '_blank';
+                return {
+                    location: {
+                        set href(v) { openedTabUrl = v; },
+                        get href() { return openedTabUrl; },
+                    },
+                    close() {},
+                };
+            },
+        },
         location: {
             hostname,
             get href() { return href; },
@@ -38,7 +53,10 @@ function createSandbox({ hostname = 'mai-notes.com', href = 'https://mai-notes.c
     };
     return {
         sandbox,
-        getNavigatedUrl: () => navigatedUrl,
+        getNavigatedUrl: () => openedTabUrl || navigatedUrl,
+        getOpenedTabUrl: () => openedTabUrl,
+        getSameTabUrl: () => navigatedUrl,
+        didOpenNewTab: () => openedNewTab,
         getAlerts: () => alerts,
     };
 }
@@ -84,8 +102,10 @@ test('1-click bookmarklet output decodes cleanly with preview-api parsePreviewUr
 
     await vm.runInNewContext(bm.replace(/^javascript:/, ''), env.sandbox);
 
-    const navigated = env.getNavigatedUrl();
+    const navigated = env.getOpenedTabUrl();
     assert.equal(env.getAlerts().length, 0);
+    assert.equal(env.didOpenNewTab(), true);
+    assert.equal(env.getSameTabUrl(), '');
     assert.ok(navigated.startsWith(`${PREVIEW_URL}#import=`));
 
     const hash = '#' + navigated.split('#')[1];
@@ -115,4 +135,17 @@ test('supports /edit page without #songInfoSection using fallback title', async 
     assert.equal(chart.title, 'My Custom Chart');
     assert.equal(chart.diff, 'MASTER');
     assert.equal(chart.simai, '(160){4}1,2,3,4,E');
+});
+
+test('falls back to same-tab navigation if popup is blocked', async () => {
+    const bm = buildBookmarklet(SRC, PREVIEW_URL);
+    const env = createSandbox({
+        simai: '(140){4}1,2,3,4,E',
+        allowPopup: false,
+    });
+
+    await vm.runInNewContext(bm.replace(/^javascript:/, ''), env.sandbox);
+
+    assert.equal(env.getOpenedTabUrl(), '');
+    assert.ok(env.getSameTabUrl().startsWith(`${PREVIEW_URL}#import=`));
 });

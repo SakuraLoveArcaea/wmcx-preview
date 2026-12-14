@@ -40,6 +40,9 @@
         simai,
     };
 
+    // 先於非同步壓縮前同步預開新分頁，避免 iOS / iPadOS Safari 封鎖 window.open
+    const win = window.open('about:blank', '_blank');
+
     try {
         const json = JSON.stringify(payload);
         const bytes = typeof CompressionStream === 'function'
@@ -51,9 +54,17 @@
             bin += String.fromCharCode(bytes[i]);
         }
         const encoded = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const dest = TARGET_URL + '#import=' + encoded;
 
-        location.href = TARGET_URL + '#import=' + encoded;
+        if (win) {
+            win.location.href = dest;
+        } else {
+            location.href = dest;
+        }
     } catch (err) {
+        if (win) {
+            try { win.close(); } catch (_) {}
+        }
         alert('打包譜面資料失敗：' + (err && err.message ? err.message : err));
     }
 })();
