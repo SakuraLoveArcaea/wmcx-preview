@@ -1,0 +1,43 @@
+name: Deploy Lightweight Preview
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Sync minimal WMCX render core
+        run: npm --prefix preview-api run sync
+      - name: Build lightweight preview site
+        run: npm --prefix preview-api run build
+      - name: Build bookmarklet for GitHub Pages
+        env:
+          PREVIEW_URL: https://sakuralovearcaea.github.io/wmcx-preview/preview/
+        run: npm --prefix bookmarklet run build
+      - name: Include bookmarklet install page in Pages output
+        run: cp bookmarklet/dist/install.html preview-api/dist/bookmarklet.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: preview-api/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

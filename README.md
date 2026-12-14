@@ -1,129 +1,98 @@
-# Mainote → Web mai Chart X Preview（雙子專案）
+# wmcx-preview
 
-本專案拆分為兩個獨立子專案，提供 **零擴充套件、零專案副作用、手機優先** 的 maimai 譜面快速預覽工作流：
+> **聲明**：本專案為開源專案 **[Web mai Chart X (`susuy0725/web-mai-chart-x`)](https://github.com/susuy0725/web-mai-chart-x)** 的輕量延伸作品（Derivative / Extension Project），核心譜面解碼、圓盤渲染與貼圖／音效素材皆來自上游 **Web mai Chart X**（其素材亦源自開源社群 [MajdataView](https://github.com/LingFeng-bbben/MajdataView) 與 [MajdataViewX](https://github.com/re-poem/MajdataViewX)），並完整保留上游授權條款。
+
+本專案提供 **無狀態、手機優先** 的 Web mai Chart X 純看譜預覽頁與 URL API（`/preview/`），以及搭配 `mai-notes.com` 使用的 **跨裝置 1-Click 純書籤（免裝任何瀏覽器擴充套件，支援桌面與 iOS / iPadOS Safari）**。
+
+---
+
+## 線上連結
+- **純看譜預覽頁**：https://sakuralovearcaea.github.io/wmcx-preview/preview/
+- **書籤安裝頁（拖曳 / 一鍵複製）**：https://sakuralovearcaea.github.io/wmcx-preview/bookmarklet.html
+
+---
+
+## 使用說明（一般使用者）
+
+### 1. 安裝書籤
+- **桌面瀏覽器（Chrome / Edge / Safari / Firefox）**：
+  1. 開啟 [書籤安裝頁](https://sakuralovearcaea.github.io/wmcx-preview/bookmarklet.html)。
+  2. 將藍色的 **「WMCX 看譜 (Mainote)」** 按鈕直接拖曳到瀏覽器書籤列即可。
+- **iPhone / iPad（iOS / iPadOS Safari）**：
+  1. 開啟 [書籤安裝頁](https://sakuralovearcaea.github.io/wmcx-preview/bookmarklet.html)，點擊 **「複製書籤程式碼」**。
+  2. 在 Safari 將任意網頁加入書籤（名稱可設為 `WMCX 看譜`）。
+  3. 打開書籤列表 → 點右下角「編輯」→ 點剛剛建的書籤 → 把「網址」欄位清空並貼上複製好的 `javascript:...` 程式碼 → 完成。
+
+### 2. 一鍵看譜
+1. 在瀏覽器開啟 `mai-notes.com` 並點進任一首曲目的譜面頁面（`/player/...` 或 `/edit`）。
+2. 點擊書籤列的 **「WMCX 看譜」**（iOS Safari 請點網址列或書籤圖示執行該書籤）。
+3. 瀏覽器會自動在**新分頁**開啟無狀態預覽頁並載入該譜面（完全不寫入任何專案、帳號或本地資料庫）。
+
+### 3. 預覽頁操作功能
+- **底部水平迷你預覽軌道**：左右拖動即可快速大跳／精細捲動時間；右側獨立大按鈕 `−` / `+` 可縮放軌道密度。
+- **跟隨高亮代碼區**：點擊右上角 **`代碼`** 可自由展開／收合，播放時自動高亮並居中跟隨，點擊代碼中任一段音符可直接跳轉時間。
+- **三段音效切換**：按鈕依序切換 **`僅答音`**（預設，純粹的塔塔聲 Answer 音）→ **`全音效`**（完整 WMCX 判定／Break／Ex／Slide／Touch／煙火音效）→ **`靜音`**。
+- **其他控制**：播放／暫停（`Space`）、`−2s` / `+2s`（`←` / `→`）、回到開頭（`R`）、倍速（`0.25x–2.0x`）、流速（Hi-Speed）、觸控感應區顯示。
+
+---
+
+## 專案結構（雙子專案）
 
 ```text
 .
 ├── preview-api/                # 子專案 1：WMCX 無狀態 /preview/ 純看譜頁與 URL API
-│   ├── package.json
 │   ├── preview/                # 與 WMCX repo 100% 同結構（可直接複製進 WMCX Fork 發 PR）
-│   │   ├── index.html          # 手機優先響應式看譜頁
-│   │   ├── preview.css         # 桌面／平板／手機直屏與橫屏安全區適配
-│   │   ├── preview.js          # 無狀態渲染與播放控制主程式
-│   │   ├── api.js              # URL Hash / Query API 解析與編碼模組
-│   │   ├── miniPreview.js      # 底部可拖動水平迷你預覽軌道（含縮放）
-│   │   └── codeFollow.js       # 可選跟隨播放高亮 simai 代碼區（支援點擊跳轉）
 │   ├── scripts/
-│   │   ├── sync-wmcx-core.mjs  # Git sparse-checkout 只抓 ~4.2MB 最小渲染核心至 vendor/
-│   │   ├── dev.mjs             # 本機預覽伺服器（將 /preview/ 與 vendor/ 合併掛載）
-│   │   └── build-standalone.mjs# 打包 ~4.3MB 輕量獨立靜態站至 dist/
-│   └── test/
-│       └── preview-api.test.mjs# URL API 自動化測試
+│   │   ├── sync-wmcx-core.mjs  # Git sparse-checkout 只抓最小渲染核心至 vendor/
+│   │   ├── dev.mjs             # 本機／區網預覽開發伺服器 (0.0.0.0:4173)
+│   │   └── build-standalone.mjs# 打包輕量獨立靜態站至 dist/
+│   └── test/                   # URL API 自動化測試
 ├── bookmarklet/                # 子專案 2：Mainote 1-Click 純書籤
-│   ├── package.json
-│   ├── src/bookmarklet.js      # 未壓縮 1-Click 書籤原始碼
-│   ├── scripts/build.mjs       # 零依賴建置腳本（正式版／本地版＋自訂網址安裝頁）
-│   ├── dist/                   # 產出 bookmarklet.txt / bookmarklet-local.txt / install.html
-│   └── test/bookmarklet.test.mjs
-├── docs/DEPLOY_AND_PR.md       # 輕量部署（Cloudflare / GitHub Pages）與發 PR 完整步驟
-├── AGENTS.md                   # AI Agent 協作規範與專案紅線
-└── .gitignore                  # 排除 vendor/ 與 dist/，保持 repo 極輕量
+│   ├── src/bookmarklet.js      # 未壓縮書籤原始碼
+│   ├── scripts/build.mjs       # 零依賴建置腳本（正式版／本地版＋安裝頁）
+│   ├── dist/                   # 建置產物
+│   └── test/                   # 跨子專案合約測試
+├── docs/DEPLOY_AND_PR.md       # 自行輕量部署與向上游發 PR 完整步驟
+└── .github/workflows/deploy-preview.yml
 ```
 
 ---
 
-## 一、`preview-api/` 開發指令
+## `/preview/` URL API 規格
 
-```bash
-# 1. 透過 Git sparse-checkout 只抓取 WMCX 最小渲染核心（約 4.2 MB，不整包 clone）
-npm --prefix preview-api run sync
-
-# 2. 執行 URL API 單元測試
-npm --prefix preview-api test
-
-# 3. 啟動本機開發伺服器 -> http://127.0.0.1:4173/preview/
-npm --prefix preview-api run dev
-
-# 4. 打包成超輕量獨立靜態網站 -> preview-api/dist/（約 4.3 MB）
-npm --prefix preview-api run build
-```
-
-## 一之二、`bookmarklet/` 開發與安裝指令
-
-```bash
-# 建置 dist/bookmarklet.txt、dist/bookmarklet-local.txt 與 dist/install.html
-npm --prefix bookmarklet run build
-
-# 指定自訂部署網址建置正式書籤
-PREVIEW_URL="https://<你的網域>/preview/" npm --prefix bookmarklet run build
-
-# 執行跨子專案合約測試（驗證書籤輸出可直接被 preview-api 解析）
-npm --prefix bookmarklet test
-```
-> 桌面瀏覽器可直接開啟 `bookmarklet/dist/install.html` 拖曳書籤至書籤列（亦支援在頁面即時填入自訂預覽網址）；iOS / iPadOS Safari 點「複製」貼入書籤網址欄即可。
-
----
-
-## 二、`/preview/` URL API 規格
-
-- **無狀態保證**：不讀寫 `IndexedDB`（`SimaiEditorDB`）、不寫入 `localStorage`、不觸發帳號／Google Drive／外掛／歡迎頁，關閉分頁即釋放。
+- **無狀態保證**：不讀寫 `IndexedDB`（`SimaiEditorDB`）、不寫入 `localStorage`、不觸發帳號／Google Drive／外掛。
 - **壓縮格式（主力）**：
   `/preview/#import=<base64url(deflate-raw(JSON))>`（亦相容 `gzip` 與未壓縮 UTF-8 JSON）
 - **純文字除錯格式**：
   `/preview/#simai=<urlencoded>&title=<曲名>&diff=<難度>&lv=<等級>`
-- **Payload JSON（v1）**：
-  ```json
-  {
-    "v": 1,
-    "src": "mainote",
-    "url": "https://mai-notes.com/player/<uuid>",
-    "title": "曲名",
-    "artist": "曲師",
-    "diff": "Re:MASTER",
-    "lv": "15",
-    "bpm": "088",
-    "des": "譜師",
-    "simai": "(88.8)\n{128}..."
-  }
-  ```
-- **可選控制參數**（放 Hash 或 Query 皆可）：
+- **可選控制參數**（Hash 或 Query 皆可）：
   - `speed`：播放倍速（`0.25` ~ `2.0`，預設 `1.0`）
   - `hs`：音符流速（`1.0` ~ `12.0`，預設 `6.5`）
   - `t`：起始時間秒數（預設 `0`）
-  - `sfx`：`0` / `false` 關閉音效
+  - `sfx`：`answer`（預設）／`all`／`off`
   - `sensor`：`1` / `true` 顯示觸控感應區
   - `code`：`1` / `true` 預設展開跟隨高亮代碼區
 
 ---
 
-## 三、如何自行部署輕量獨立版（~4.3 MB）
+## 開發指令
 
-1. 執行：
-   ```bash
-   npm --prefix preview-api run sync
-   npm --prefix preview-api run build
-   ```
-2. 產出的 `preview-api/dist/` 即為完整靜態網站（僅含 `preview/` + 最小 `Scripts/` + `Skin/Default` + `Skin/Shared` + `Sounds/*.ogg` + `LICENSE`，無主編輯器與多餘資源）。
-3. 部署方式任選其一：
-   - **Cloudflare Pages**：直接上傳 `preview-api/dist/`，或連接 Git repo 設定 Build command 為 `npm --prefix preview-api run sync && npm --prefix preview-api run build`、Output directory 為 `preview-api/dist`。
-   - **GitHub Pages**：將 `preview-api/dist/` 內容透過 GitHub Actions (`actions/deploy-pages`) 部署即可；根路徑會自動保留 `#import=...` 導向 `./preview/`。
+```bash
+# 同步最小 WMCX 渲染核心
+npm --prefix preview-api run sync
 
----
+# 啟動本機／區網預覽伺服器 (http://127.0.0.1:4173/preview/)
+npm --prefix preview-api run dev
 
-## 四、如何向上游 `susuy0725/web-mai-chart-x` 提出 PR
+# 打包輕量獨立站 -> preview-api/dist/
+npm --prefix preview-api run build
 
-1. 在 GitHub 上對 `susuy0725/web-mai-chart-x` 按 **Fork**。
-2. 在另一個獨立資料夾淺層 Clone 你的 Fork 並開分支：
-   ```bash
-   git clone --depth 1 https://github.com/<你的帳號>/web-mai-chart-x.git
-   cd web-mai-chart-x
-   git checkout -b feat/url-preview
-   ```
-3. 直接將本專案的 `preview-api/preview/` 整個資料夾複製為 `web-mai-chart-x/preview/`（**無需修改任何相對路徑**，也不需改動主編輯器既有檔案）。
-4. （選配）若希望離線 PWA 也快取預覽頁，將 `./preview/index.html`、`./preview/preview.css`、`./preview/preview.js`、`./preview/api.js`、`./preview/miniPreview.js`、`./preview/codeFollow.js` 加入 `sw.js` 的 `ASSETS`。
-5. 執行原專案內建檢查並快速抽測：
-   ```bash
-   node .github/scripts/check-repo.mjs
-   ```
-   - 啟動本機伺服器確認 `/`（主編輯器首頁載入無報錯）與 `/preview/#import=...`（預覽頁正常播放且 `SimaiEditorDB` 無新增資料）。
-6. 推送分支至你的 Fork 後，於 GitHub 建立 Pull Request 合併回 `susuy0725/web-mai-chart-x`。
+# 建置書籤與安裝頁 -> bookmarklet/dist/
+npm --prefix bookmarklet run build
+
+# 執行雙子專案測試
+npm --prefix preview-api test
+npm --prefix bookmarklet test
+```
+
+更多自行部署與向上游 `susuy0725/web-mai-chart-x` 提交 PR 的步驟，請參考 [docs/DEPLOY_AND_PR.md](./docs/DEPLOY_AND_PR.md)。
