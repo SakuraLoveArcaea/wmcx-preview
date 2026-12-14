@@ -34,6 +34,7 @@ test('encodes and decodes #import=... payload with deflate-raw round-trip', asyn
     assert.equal(options.hiSpeed, 7.5);
     assert.equal(options.startTime, 12.5);
     assert.equal(options.sfx, false);
+    assert.equal(options.sfxMode, 'off');
     assert.equal(options.showSensor, true);
     assert.equal(options.showCode, true);
 });
@@ -46,6 +47,7 @@ test('supports plain #simai=... URL API for quick debugging', async () => {
     assert.equal(chart.simai, '(150){4}1,2,3,4,E');
     assert.equal(options.playbackSpeed, 1.0);
     assert.equal(options.sfx, true);
+    assert.equal(options.sfxMode, 'answer');
 });
 
 test('returns null chart when URL has no import or simai parameter', async () => {

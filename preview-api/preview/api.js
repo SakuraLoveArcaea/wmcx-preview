@@ -140,11 +140,18 @@ export async function parsePreviewUrl(rawHash = '', rawSearch = '') {
 
     const getParam = (key) => hashParams.get(key) ?? searchParams.get(key);
 
+    const rawSfx = String(getParam('sfx') || '').trim().toLowerCase();
+    let sfxMode = 'answer';
+    if (['0', 'false', 'off', 'mute'].includes(rawSfx)) sfxMode = 'off';
+    else if (['all', 'full', '1', 'true', 'on'].includes(rawSfx)) sfxMode = 'all';
+    else if (['answer', 'guide'].includes(rawSfx)) sfxMode = 'answer';
+
     const options = {
         playbackSpeed: clampNum(getParam('speed'), 0.25, 2.0, 1.0),
         hiSpeed: clampNum(getParam('hs'), 1.0, 12.0, 6.5),
         startTime: clampNum(getParam('t'), 0, 36000, 0),
-        sfx: !['0', 'false', 'off'].includes(String(getParam('sfx') || '').toLowerCase()),
+        sfx: sfxMode !== 'off',
+        sfxMode,
         showSensor: ['1', 'true', 'on'].includes(String(getParam('sensor') || '').toLowerCase()),
         showCode: ['1', 'true', 'on'].includes(String(getParam('code') || '').toLowerCase()),
     };

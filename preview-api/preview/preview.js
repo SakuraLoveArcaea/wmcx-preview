@@ -21,13 +21,26 @@ class LiteSfxEngine {
         this.buffers = new Map();
         this.longSources = new Map();
         this._recentPlayed = new Map();
-        this.enabled = true;
+        this.mode = 'answer'; // 'answer' | 'all' | 'off'
         this.volume = 0.42;
         this.loadingPromise = null;
         this.currentChartTime = 0;
         this.playbackRate = 1.0;
         this._preferredExts = this._detectPreferredExts();
         this._setupUnlockHooks();
+    }
+
+    get enabled() {
+        return this.mode !== 'off';
+    }
+
+    setMode(nextMode) {
+        if (nextMode === 'answer' || nextMode === 'all' || nextMode === 'off') {
+            this.mode = nextMode;
+        }
+        if (this.mode !== 'all') {
+            this.stopAllLongSounds();
+        }
     }
 
     syncClock(chartTimeSec, playbackRate = 1.0) {
@@ -148,10 +161,18 @@ class LiteSfxEngine {
     }
 
     queueSound(note, targetTimeSec = 0) {
-        if (!this.enabled || !this.ctx || !note) return;
+        if (this.mode === 'off' || !this.ctx || !note) return;
         const deltaChart = targetTimeSec - this.currentChartTime;
         if (deltaChart < -0.08 || deltaChart > 0.25) return;
         const delay = Math.max(0, deltaChart / this.playbackRate);
+
+        // 僅答音模式：只播純粹的 Answer 塔塔聲（Slide 尾段不額外疊加滑條音）
+        if (this.mode === 'answer') {
+            if (note.type !== 'slide') {
+                this.playBuffer('answer', delay, 0.58);
+            }
+            return;
+        }
 
         if (note.type === 'slide') {
             if (note.isBreak) {
@@ -182,14 +203,15 @@ class LiteSfxEngine {
     }
 
     queueSoundSingle(key, targetTimeSec = 0) {
-        if (!this.enabled || !this.ctx) return;
+        if (this.mode === 'off' || !this.ctx) return;
         const deltaChart = targetTimeSec - this.currentChartTime;
         if (deltaChart < -0.08 || deltaChart > 0.25) return;
-        this.playBuffer(key, Math.max(0, deltaChart / this.playbackRate), 0.45);
+        const targetKey = this.mode === 'answer' ? 'answer' : key;
+        this.playBuffer(targetKey, Math.max(0, deltaChart / this.playbackRate), 0.45);
     }
 
     startLongSound(id, key, offsetSec = 0) {
-        if (!this.enabled || !this.ctx || !this.masterGain || !id || this.longSources.has(id)) return;
+        if (this.mode !== 'all' || !this.ctx || !this.masterGain || !id || this.longSources.has(id)) return;
         const buf = this.buffers.get(key);
         if (!buf) return;
         try {
@@ -296,6 +318,19 @@ const codeFollow = new CodeFollowPanel({
     resumeFollowBtn,
     onSeek: (targetSec) => seekTo(targetSec),
 });
+
+const SFX_MODE_ORDER = ['answer', 'all', 'off'];
+const SFX_MODE_LABELS = {
+    answer: '僅答音',
+    all: '全音效',
+    off: '靜音',
+};
+
+function applySfxModeUI(mode) {
+    sfx.setMode(mode);
+    sfxToggleBtn.classList.toggle('active', sfx.mode !== 'off');
+    sfxToggleBtn.textContent = SFX_MODE_LABELS[sfx.mode] || '僅答音';
+}
 
 function setCodePanelVisible(visible) {
     const next = Boolean(visible);
@@ -523,10 +558,10 @@ function applyChart(chart, options = {}) {
         hsRange.value = String(options.hiSpeed);
         hsValue.textContent = String(options.hiSpeed);
     }
-    if (typeof options.sfx === 'boolean') {
-        sfx.enabled = options.sfx;
-        sfxToggleBtn.classList.toggle('active', sfx.enabled);
-        sfxToggleBtn.textContent = sfx.enabled ? '音效 ON' : '音效 OFF';
+    if (typeof options.sfxMode === 'string') {
+        applySfxModeUI(options.sfxMode);
+    } else if (typeof options.sfx === 'boolean') {
+        applySfxModeUI(options.sfx ? 'answer' : 'off');
     }
     if (typeof options.showSensor === 'boolean') {
         settings.showSensor = options.showSensor;
@@ -607,12 +642,10 @@ hsRange.addEventListener('input', () => {
 });
 
 sfxToggleBtn.addEventListener('click', () => {
-    sfx.enabled = !sfx.enabled;
-    sfxToggleBtn.classList.toggle('active', sfx.enabled);
-    sfxToggleBtn.textContent = sfx.enabled ? '音效 ON' : '音效 OFF';
-    if (!sfx.enabled) {
-        sfx.stopAllLongSounds();
-    } else {
+    const idx = SFX_MODE_ORDER.indexOf(sfx.mode);
+    const nextMode = SFX_MODE_ORDER[(idx + 1) % SFX_MODE_ORDER.length];
+    applySfxModeUI(nextMode);
+    if (nextMode !== 'off') {
         sfx.ensureContext();
         sfx.loadSfx();
     }
