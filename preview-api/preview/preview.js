@@ -21,8 +21,15 @@ class LiteSfxEngine {
         this.longSources = new Map();
         this.enabled = true;
         this.loadingPromise = null;
+        this.currentChartTime = 0;
+        this.playbackRate = 1.0;
         this._preferredExts = this._detectPreferredExts();
         this._setupUnlockHooks();
+    }
+
+    syncClock(chartTimeSec, playbackRate = 1.0) {
+        this.currentChartTime = Number.isFinite(chartTimeSec) ? chartTimeSec : 0;
+        this.playbackRate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1.0;
     }
 
     _detectPreferredExts() {
@@ -120,10 +127,11 @@ class LiteSfxEngine {
         } catch (_) {}
     }
 
-    queueSound(note, targetOffsetSec = 0) {
+    queueSound(note, targetTimeSec = 0) {
         if (!this.enabled || !this.ctx || !note) return;
-        if (targetOffsetSec < -0.06 || targetOffsetSec > 0.25) return;
-        const delay = Math.max(0, targetOffsetSec);
+        const deltaChart = targetTimeSec - this.currentChartTime;
+        if (deltaChart < -0.08 || deltaChart > 0.25) return;
+        const delay = Math.max(0, deltaChart / this.playbackRate);
 
         if (note.type === 'slide') {
             if (note.isBreak) {
@@ -153,10 +161,11 @@ class LiteSfxEngine {
         }
     }
 
-    queueSoundSingle(key, targetOffsetSec = 0) {
+    queueSoundSingle(key, targetTimeSec = 0) {
         if (!this.enabled || !this.ctx) return;
-        if (targetOffsetSec < -0.06 || targetOffsetSec > 0.25) return;
-        this.playBuffer(key, Math.max(0, targetOffsetSec), 0.8);
+        const deltaChart = targetTimeSec - this.currentChartTime;
+        if (deltaChart < -0.08 || deltaChart > 0.25) return;
+        this.playBuffer(key, Math.max(0, deltaChart / this.playbackRate), 0.8);
     }
 
     startLongSound(id, key, offsetSec = 0) {
@@ -344,6 +353,7 @@ function updateTimelineUI({ skipMiniSync = false } = {}) {
 function renderFrame(dt = 0, { skipAudioQueue = false, skipMiniSync = false } = {}) {
     const notes = decoded?.notes || [];
     const clockBpm = decoded?.bpm || 120;
+    sfx.syncClock(currentTime, settings.playbackSpeed);
 
     const logicResult = logicController.get({
         renderer,
@@ -431,10 +441,23 @@ async function startPlayback() {
     rafId = requestAnimationFrame(tick);
 }
 
+function resetNotesAudioState(atTimeSec) {
+    const notes = decoded?.notes || [];
+    for (let i = 0; i < notes.length; i++) {
+        const n = notes[i];
+        if (!n) continue;
+        const startT = n.time + (n.slideDelay ?? 0);
+        n._startEffectPlayed = startT < atTimeSec - 0.02;
+        n._endEffectPlayed = (n.time + (n.holdDuration ?? n.duration ?? 0)) < atTimeSec - 0.02;
+        n._riserActive = false;
+    }
+}
+
 function seekTo(nextSec) {
     const dur = getDuration();
     currentTime = Math.min(dur, Math.max(0, nextSec));
     sfx.stopAllLongSounds();
+    resetNotesAudioState(currentTime);
     renderFrame(0, { skipAudioQueue: true });
 }
 
