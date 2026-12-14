@@ -1,5 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,7 +8,20 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PREVIEW_DIR = path.join(ROOT, 'preview');
 const VENDOR_DIR = path.join(ROOT, 'vendor');
 const PORT = Number(process.env.PORT || 4173);
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.HOST || '0.0.0.0';
+
+function getLanIPs() {
+    const ips = [];
+    const nets = os.networkInterfaces();
+    for (const addrs of Object.values(nets)) {
+        for (const addr of addrs || []) {
+            if (addr.family === 'IPv4' && !addr.internal) {
+                ips.push(addr.address);
+            }
+        }
+    }
+    return ips;
+}
 
 const MIME = {
     '.html': 'text/html; charset=utf-8',
@@ -67,5 +81,8 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-    console.log(`[dev] WMCX Preview API listening at http://${HOST}:${PORT}/preview/`);
+    console.log(`[dev] Local: http://127.0.0.1:${PORT}/preview/`);
+    for (const ip of getLanIPs()) {
+        console.log(`[dev] LAN:   http://${ip}:${PORT}/preview/`);
+    }
 });
