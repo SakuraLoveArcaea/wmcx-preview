@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Web mai Chart X — Preview</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='28' fill='%23181c24' stroke='%234499ee' stroke-width='6'/><polygon points='26,20 46,32 26,44' fill='%234499ee'/></svg>">
+    <link rel="stylesheet" href="./preview.css">
+</head>
+<body>
+    <div id="app" class="preview-app">
+        <!-- 頂部精簡曲目資訊列 -->
+        <header class="preview-header">
+            <div class="header-left">
+                <span id="diffBadge" class="diff-badge" hidden>MASTER</span>
+                <div class="title-block">
+                    <h1 id="songTitle" class="song-title">Web mai Chart X Preview</h1>
+                    <div id="songMeta" class="song-meta">Stateless Chart Viewer</div>
+                </div>
+            </div>
+            <div class="header-actions">
+                <a id="sourceLink" class="icon-btn" target="_blank" rel="noopener noreferrer" hidden title="開啟來源頁面">來源 ↗</a>
+                <button id="codeToggleBtn" type="button" class="icon-btn" title="顯示／隱藏跟隨高亮代碼區">代碼</button>
+                <label class="icon-btn" title="載入暫時本機音檔（不儲存）">
+                    <span id="bgmLabel">♪ 音檔</span>
+                    <input id="bgmInput" type="file" accept="audio/*" hidden>
+                </label>
+                <button id="toggleInputBtn" type="button" class="icon-btn">貼上</button>
+            </div>
+        </header>
+
+        <!-- 主工作區（橫屏手機自動左右分欄，其餘裝置上下排列） -->
+        <div class="workspace-body">
+            <!-- 畫布 + 可選跟隨高亮代碼區 -->
+            <div class="stage-and-code" id="stageAndCode">
+                <!-- 主畫布預覽區 -->
+                <main class="stage-wrap">
+                    <div class="canvas-box">
+                        <canvas id="previewCanvas"></canvas>
+                        <div id="statusOverlay" class="status-overlay" hidden></div>
+                    </div>
+
+                    <!-- 空狀態 / 手動貼上 simai 面板 -->
+                    <section id="pastePanel" class="paste-panel" hidden>
+                        <div class="paste-card">
+                            <div class="paste-card-head">
+                                <h2>載入 simai 譜面（無狀態預覽）</h2>
+                                <button id="closePasteBtn" type="button" class="icon-btn">關閉</button>
+                            </div>
+                            <p class="paste-hint">可直接透過網址 <code>#import=&lt;payload&gt;</code> 傳入譜面，或在下方貼上 simai 文字立即預覽（不寫入任何專案與帳號資料）。</p>
+                            <textarea id="pasteTextarea" placeholder="貼上 simai 譜面文字，例如 (150){4}1,2,3,4,E"></textarea>
+                            <div class="paste-actions">
+                                <button id="loadPasteBtn" type="button" class="primary-btn">載入預覽</button>
+                            </div>
+                        </div>
+                    </section>
+                </main>
+
+                <!-- 可選跟隨播放高亮代碼區（預設隱藏） -->
+                <aside id="codePanel" class="code-panel" hidden aria-label="simai 高亮代碼區">
+                    <div class="code-panel-head">
+                        <span class="code-panel-title">simai 代碼（點擊段落可跳轉）</span>
+                        <div class="code-panel-actions">
+                            <button id="codePlayPauseBtn" type="button" class="code-mini-btn" title="播放／暫停">▶</button>
+                            <button id="resumeFollowBtn" type="button" class="code-mini-btn accent" hidden>回到播放處</button>
+                            <button id="copyCodeBtn" type="button" class="code-mini-btn">複製</button>
+                            <button id="closeCodeBtn" type="button" class="code-mini-btn" aria-label="關閉代碼區">✕</button>
+                        </div>
+                    </div>
+                    <div id="codeScroll" class="code-scroll">
+                        <pre id="codeBody" class="code-body"></pre>
+                    </div>
+                </aside>
+            </div>
+
+            <!-- 播放控制區 + 底部水平迷你預覽軌道（拇指易觸達） -->
+            <footer class="controls-dock">
+                <div class="controls-bar">
+                    <div class="timeline-row">
+                        <span id="timeDisplay" class="mono-text">00:00.00 / 00:00.00</span>
+                        <input id="timelineSlider" type="range" min="0" max="1" step="0.01" value="0" aria-label="播放進度">
+                        <span id="noteStats" class="mono-text">0 notes</span>
+                    </div>
+
+                    <div class="buttons-row">
+                        <div class="transport-group">
+                            <button id="restartBtn" type="button" class="ctrl-btn" title="回到開頭 (R)">↺</button>
+                            <button id="backBtn" type="button" class="ctrl-btn" title="倒退 2 秒 (←)">−2s</button>
+                            <button id="playPauseBtn" type="button" class="ctrl-btn primary" title="播放／暫停 (Space)">▶ 播放</button>
+                            <button id="forwardBtn" type="button" class="ctrl-btn" title="快進 2 秒 (→)">+2s</button>
+                        </div>
+
+                        <div class="tuning-group">
+                            <label class="tuning-item" title="播放速度倍率">
+                                <span>倍速</span>
+                                <select id="rateSelect">
+                                    <option value="0.25">0.25x</option>
+                                    <option value="0.5">0.5x</option>
+                                    <option value="0.75">0.75x</option>
+                                    <option value="1" selected>1.0x</option>
+                                    <option value="1.25">1.25x</option>
+                                    <option value="1.5">1.5x</option>
+                                    <option value="2">2.0x</option>
+                                </select>
+                            </label>
+
+                            <label class="tuning-item" title="音符流速 (Hi-Speed)">
+                                <span>流速</span>
+                                <input id="hsRange" type="range" min="3" max="10" step="0.25" value="6.5">
+                                <span id="hsValue" class="mono-text small">6.5</span>
+                            </label>
+
+                            <button id="sfxToggleBtn" type="button" class="ctrl-btn active" title="Answer / 判定音效">音效 ON</button>
+                            <button id="sensorToggleBtn" type="button" class="ctrl-btn" title="顯示觸控感應區">感應區</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 底部水平迷你預覽軌道 (Mini Preview) + 右側獨立大按鈕縮放 -->
+                <div class="mini-preview-dock" id="miniPreviewDock">
+                    <div class="mini-preview-canvas-wrap">
+                        <canvas id="miniPreviewCanvas" aria-label="水平迷你預覽軌道，可左右拖動捲動時間"></canvas>
+                    </div>
+                    <div class="mini-preview-tools">
+                        <button id="miniZoomOutBtn" type="button" class="mini-tool-btn" title="縮小軌道密度（看更長區段）" aria-label="縮小軌道">−</button>
+                        <button id="miniZoomInBtn" type="button" class="mini-tool-btn" title="放大軌道密度（精細微調）" aria-label="放大軌道">+</button>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <script type="module" src="./preview.js"></script>
+</body>
+</html>

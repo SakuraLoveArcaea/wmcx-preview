@@ -1,0 +1,16 @@
+{
+  "name": "wmcx-preview-api",
+  "version": "1.0.0",
+  "description": "Stateless lightweight chart preview page & URL Hash API for Web mai Chart X.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "sync": "node scripts/sync-wmcx-core.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build-standalone.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
