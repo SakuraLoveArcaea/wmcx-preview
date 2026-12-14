@@ -17,9 +17,12 @@ import { CodeFollowPanel } from './codeFollow.js';
 class LiteSfxEngine {
     constructor() {
         this.ctx = null;
+        this.masterGain = null;
         this.buffers = new Map();
         this.longSources = new Map();
+        this._recentPlayed = new Map();
         this.enabled = true;
+        this.volume = 0.42;
         this.loadingPromise = null;
         this.currentChartTime = 0;
         this.playbackRate = 1.0;
@@ -56,7 +59,20 @@ class LiteSfxEngine {
     ensureContext() {
         if (!this.ctx && typeof window !== 'undefined') {
             const Ctor = window.AudioContext || window.webkitAudioContext;
-            if (Ctor) this.ctx = new Ctor();
+            if (Ctor) {
+                this.ctx = new Ctor();
+                const comp = this.ctx.createDynamicsCompressor();
+                comp.threshold.value = -14;
+                comp.knee.value = 18;
+                comp.ratio.value = 6;
+                comp.attack.value = 0.002;
+                comp.release.value = 0.08;
+
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.value = this.volume;
+                this.masterGain.connect(comp);
+                comp.connect(this.ctx.destination);
+            }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
@@ -111,18 +127,22 @@ class LiteSfxEngine {
         return this.loadingPromise;
     }
 
-    playBuffer(key, delaySec = 0, gainVal = 0.85) {
-        if (!this.enabled || !this.ctx) return;
+    playBuffer(key, delaySec = 0, gainVal = 0.5) {
+        if (!this.enabled || !this.ctx || !this.masterGain) return;
         const buf = this.buffers.get(key) || (key !== 'answer' ? this.buffers.get('answer') : null);
         if (!buf) return;
+        const when = this.ctx.currentTime + Math.max(0, delaySec);
+        // 同一時間點（12ms 內）同種音效去重，避免 Each 同時押音量翻倍爆音
+        const prevWhen = this._recentPlayed.get(key);
+        if (prevWhen !== undefined && Math.abs(when - prevWhen) < 0.012) return;
+        this._recentPlayed.set(key, when);
         try {
             const src = this.ctx.createBufferSource();
             src.buffer = buf;
             const gain = this.ctx.createGain();
             gain.gain.value = gainVal;
             src.connect(gain);
-            gain.connect(this.ctx.destination);
-            const when = this.ctx.currentTime + Math.max(0, delaySec);
+            gain.connect(this.masterGain);
             src.start(when);
         } catch (_) {}
     }
@@ -135,29 +155,29 @@ class LiteSfxEngine {
 
         if (note.type === 'slide') {
             if (note.isBreak) {
-                this.playBuffer('break_slide', delay, 0.9);
+                this.playBuffer('break_slide', delay, 0.55);
             } else {
-                this.playBuffer('slide', delay, 0.8);
+                this.playBuffer('slide', delay, 0.45);
             }
             return;
         }
 
         // Answer 音（所有非 Slide 判定點皆疊加）
-        this.playBuffer('answer', delay, 0.72);
+        this.playBuffer('answer', delay, 0.42);
 
         if (note.isBreak) {
-            this.playBuffer('judge_break', delay, 0.9);
-            this.playBuffer('break', delay, 0.85);
+            this.playBuffer('judge_break', delay, 0.55);
+            this.playBuffer('break', delay, 0.45);
         } else if (note.isEx) {
-            this.playBuffer('judge_ex', delay, 0.85);
+            this.playBuffer('judge_ex', delay, 0.48);
         } else if (note.type === 'touch' || note.type === 'touchHold') {
-            this.playBuffer('touch', delay, 0.85);
+            this.playBuffer('touch', delay, 0.45);
         } else {
-            this.playBuffer('judge', delay, 0.85);
+            this.playBuffer('judge', delay, 0.45);
         }
 
         if (note.isHanabi) {
-            this.playBuffer('hanabi', delay, 0.8);
+            this.playBuffer('hanabi', delay, 0.42);
         }
     }
 
@@ -165,20 +185,20 @@ class LiteSfxEngine {
         if (!this.enabled || !this.ctx) return;
         const deltaChart = targetTimeSec - this.currentChartTime;
         if (deltaChart < -0.08 || deltaChart > 0.25) return;
-        this.playBuffer(key, Math.max(0, deltaChart / this.playbackRate), 0.8);
+        this.playBuffer(key, Math.max(0, deltaChart / this.playbackRate), 0.45);
     }
 
     startLongSound(id, key, offsetSec = 0) {
-        if (!this.enabled || !this.ctx || !id || this.longSources.has(id)) return;
+        if (!this.enabled || !this.ctx || !this.masterGain || !id || this.longSources.has(id)) return;
         const buf = this.buffers.get(key);
         if (!buf) return;
         try {
             const src = this.ctx.createBufferSource();
             src.buffer = buf;
             const gain = this.ctx.createGain();
-            gain.gain.value = 0.75;
+            gain.gain.value = 0.35;
             src.connect(gain);
-            gain.connect(this.ctx.destination);
+            gain.connect(this.masterGain);
             const startAt = Math.max(0, offsetSec);
             if (startAt < buf.duration) {
                 src.start(0, startAt);
