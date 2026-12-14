@@ -19,7 +19,13 @@
 │   │   └── build-standalone.mjs# 打包 ~4.3MB 輕量獨立靜態站至 dist/
 │   └── test/
 │       └── preview-api.test.mjs# URL API 自動化測試
-├── bookmarklet/                # 子專案 2（開發中）：Mainote 1-Click 純書籤
+├── bookmarklet/                # 子專案 2：Mainote 1-Click 純書籤
+│   ├── package.json
+│   ├── src/bookmarklet.js      # 未壓縮 1-Click 書籤原始碼
+│   ├── scripts/build.mjs       # 零依賴建置腳本（正式版／本地版＋自訂網址安裝頁）
+│   ├── dist/                   # 產出 bookmarklet.txt / bookmarklet-local.txt / install.html
+│   └── test/bookmarklet.test.mjs
+├── docs/DEPLOY_AND_PR.md       # 輕量部署（Cloudflare / GitHub Pages）與發 PR 完整步驟
 ├── AGENTS.md                   # AI Agent 協作規範與專案紅線
 └── .gitignore                  # 排除 vendor/ 與 dist/，保持 repo 極輕量
 ```
@@ -41,6 +47,20 @@ npm --prefix preview-api run dev
 # 4. 打包成超輕量獨立靜態網站 -> preview-api/dist/（約 4.3 MB）
 npm --prefix preview-api run build
 ```
+
+## 一之二、`bookmarklet/` 開發與安裝指令
+
+```bash
+# 建置 dist/bookmarklet.txt、dist/bookmarklet-local.txt 與 dist/install.html
+npm --prefix bookmarklet run build
+
+# 指定自訂部署網址建置正式書籤
+PREVIEW_URL="https://<你的網域>/preview/" npm --prefix bookmarklet run build
+
+# 執行跨子專案合約測試（驗證書籤輸出可直接被 preview-api 解析）
+npm --prefix bookmarklet test
+```
+> 桌面瀏覽器可直接開啟 `bookmarklet/dist/install.html` 拖曳書籤至書籤列（亦支援在頁面即時填入自訂預覽網址）；iOS / iPadOS Safari 點「複製」貼入書籤網址欄即可。
 
 ---
 

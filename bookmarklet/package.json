@@ -1,0 +1,14 @@
+{
+  "name": "mainote-to-wmcx-preview-bookmarklet",
+  "version": "1.0.0",
+  "description": "1-Click cross-device bookmarklet to open mai-notes.com simai charts in Web mai Chart X Preview API.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

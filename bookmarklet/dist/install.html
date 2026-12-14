@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mainote → WMCX Preview 純書籤安裝頁</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 18px; background: #0f1116; color: #eef1f7; line-height: 1.6; }
+    h1 { font-size: 1.45rem; margin-bottom: 6px; }
+    .hint { color: #9aa3b2; font-size: 0.9rem; margin: 0 0 14px; }
+    .card { background: #181c24; border: 1px solid #2c3344; border-radius: 12px; padding: 18px; margin: 16px 0; }
+    .card h2 { font-size: 1rem; margin: 0 0 8px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    input[type="url"] { flex: 1; min-width: 220px; padding: 8px 10px; border-radius: 8px; border: 1px solid #2c3344; background: #0d1017; color: #eef1f7; font-size: 13px; }
+    .btn-drag { display: inline-block; padding: 9px 16px; border-radius: 8px; background: #4499ee; color: #fff; font-weight: 700; text-decoration: none; cursor: grab; font-size: 13px; }
+    .btn-drag.local { background: #4b5563; }
+    textarea { width: 100%; min-height: 88px; margin-top: 8px; background: #0d1017; color: #9cdcfe; border: 1px solid #2c3344; border-radius: 8px; padding: 10px; font-family: ui-monospace, monospace; font-size: 11.5px; box-sizing: border-box; }
+    button { padding: 8px 14px; border-radius: 7px; border: 1px solid #2c3344; background: #222836; color: #eef1f7; cursor: pointer; font-size: 12.5px; }
+    button:hover { border-color: #4499ee; }
+  </style>
+</head>
+<body>
+  <h1>Mainote → WMCX Preview（1-Click 純書籤）</h1>
+  <p class="hint">桌面瀏覽器可直接將藍色按鈕拖曳至書籤列；iOS / iPadOS Safari 請點「複製」後貼入書籤網址欄。在 <code>mai-notes.com</code> 譜面頁點一下即直達純看譜預覽頁。</p>
+
+  <div class="card">
+    <h2>自訂目標網址（推薦：填入你自己部署的輕量預覽站網址）</h2>
+    <div class="row">
+      <input id="customUrl" type="url" value="https://susuy0725.github.io/web-mai-chart-x/preview/" placeholder="https://your-site.pages.dev/preview/">
+      <a id="customLink" class="btn-drag" href="javascript:(async()=&gt;{const TARGET_URL='https://susuy0725.github.io/web-mai-chart-x/preview/';if(!/(^|\.)mai-notes\.com$/i.test(location.hostname)){alert('請在 mai-notes.com 的譜面頁面使用此書籤。');return;}const input=document.getElementById('simaiInput');const simai=input&amp;&amp;typeof input.value==='string'?input.value.trim():'';if(!simai){alert('此頁面找不到 simai 譜面資料，請先進入某首曲目的譜面頁面。');return;}const info=document.getElementById('songInfoSection');const ds=info?info.dataset:{};const fallbackTitle=document.title.replace(/\s*-\s*maiノーツ.*$/i,'').trim()||'Mainote Chart';const payload={v:1,src:'mainote',url:location.href,id:ds.chartId||'',title:ds.songTitle||fallbackTitle,artist:ds.songArtist||'',diff:ds.difficulty||'MASTER',lv:ds.level||'',bpm:ds.bpm||'',ver:ds.version||'',des:ds.designer||'',simai,};try{const json=JSON.stringify(payload);const bytes=typeof CompressionStream==='function'?new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()):new TextEncoder().encode(json);let bin='';for(let i=0;i&lt;bytes.length;i++){bin+=String.fromCharCode(bytes[i]);}const encoded=btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');location.href=TARGET_URL+'#import='+encoded;}catch(err){alert('打包譜面資料失敗：'+(err&amp;&amp;err.message?err.message:err));}})();">WMCX 看譜 (Mainote)</a>
+    </div>
+    <textarea id="customCode" readonly>javascript:(async()=&gt;{const TARGET_URL='https://susuy0725.github.io/web-mai-chart-x/preview/';if(!/(^|\.)mai-notes\.com$/i.test(location.hostname)){alert('請在 mai-notes.com 的譜面頁面使用此書籤。');return;}const input=document.getElementById('simaiInput');const simai=input&amp;&amp;typeof input.value==='string'?input.value.trim():'';if(!simai){alert('此頁面找不到 simai 譜面資料，請先進入某首曲目的譜面頁面。');return;}const info=document.getElementById('songInfoSection');const ds=info?info.dataset:{};const fallbackTitle=document.title.replace(/\s*-\s*maiノーツ.*$/i,'').trim()||'Mainote Chart';const payload={v:1,src:'mainote',url:location.href,id:ds.chartId||'',title:ds.songTitle||fallbackTitle,artist:ds.songArtist||'',diff:ds.difficulty||'MASTER',lv:ds.level||'',bpm:ds.bpm||'',ver:ds.version||'',des:ds.designer||'',simai,};try{const json=JSON.stringify(payload);const bytes=typeof CompressionStream==='function'?new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()):new TextEncoder().encode(json);let bin='';for(let i=0;i&lt;bytes.length;i++){bin+=String.fromCharCode(bytes[i]);}const encoded=btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');location.href=TARGET_URL+'#import='+encoded;}catch(err){alert('打包譜面資料失敗：'+(err&amp;&amp;err.message?err.message:err));}})();</textarea>
+    <button onclick="copyText('customCode', this)">複製書籤程式碼</button>
+  </div>
+
+  <div class="card">
+    <h2>本機開發測試版</h2>
+    <div class="row">
+      <a class="btn-drag local" href="javascript:(async()=&gt;{const TARGET_URL='http://127.0.0.1:4173/preview/';if(!/(^|\.)mai-notes\.com$/i.test(location.hostname)){alert('請在 mai-notes.com 的譜面頁面使用此書籤。');return;}const input=document.getElementById('simaiInput');const simai=input&amp;&amp;typeof input.value==='string'?input.value.trim():'';if(!simai){alert('此頁面找不到 simai 譜面資料，請先進入某首曲目的譜面頁面。');return;}const info=document.getElementById('songInfoSection');const ds=info?info.dataset:{};const fallbackTitle=document.title.replace(/\s*-\s*maiノーツ.*$/i,'').trim()||'Mainote Chart';const payload={v:1,src:'mainote',url:location.href,id:ds.chartId||'',title:ds.songTitle||fallbackTitle,artist:ds.songArtist||'',diff:ds.difficulty||'MASTER',lv:ds.level||'',bpm:ds.bpm||'',ver:ds.version||'',des:ds.designer||'',simai,};try{const json=JSON.stringify(payload);const bytes=typeof CompressionStream==='function'?new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()):new TextEncoder().encode(json);let bin='';for(let i=0;i&lt;bytes.length;i++){bin+=String.fromCharCode(bytes[i]);}const encoded=btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');location.href=TARGET_URL+'#import='+encoded;}catch(err){alert('打包譜面資料失敗：'+(err&amp;&amp;err.message?err.message:err));}})();">WMCX 看譜 (Local)</a>
+      <span class="hint" style="margin:0;">目標：http://127.0.0.1:4173/preview/</span>
+    </div>
+    <textarea id="localCode" readonly>javascript:(async()=&gt;{const TARGET_URL='http://127.0.0.1:4173/preview/';if(!/(^|\.)mai-notes\.com$/i.test(location.hostname)){alert('請在 mai-notes.com 的譜面頁面使用此書籤。');return;}const input=document.getElementById('simaiInput');const simai=input&amp;&amp;typeof input.value==='string'?input.value.trim():'';if(!simai){alert('此頁面找不到 simai 譜面資料，請先進入某首曲目的譜面頁面。');return;}const info=document.getElementById('songInfoSection');const ds=info?info.dataset:{};const fallbackTitle=document.title.replace(/\s*-\s*maiノーツ.*$/i,'').trim()||'Mainote Chart';const payload={v:1,src:'mainote',url:location.href,id:ds.chartId||'',title:ds.songTitle||fallbackTitle,artist:ds.songArtist||'',diff:ds.difficulty||'MASTER',lv:ds.level||'',bpm:ds.bpm||'',ver:ds.version||'',des:ds.designer||'',simai,};try{const json=JSON.stringify(payload);const bytes=typeof CompressionStream==='function'?new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()):new TextEncoder().encode(json);let bin='';for(let i=0;i&lt;bytes.length;i++){bin+=String.fromCharCode(bytes[i]);}const encoded=btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');location.href=TARGET_URL+'#import='+encoded;}catch(err){alert('打包譜面資料失敗：'+(err&amp;&amp;err.message?err.message:err));}})();</textarea>
+    <button onclick="copyText('localCode', this)">複製本地測試版</button>
+  </div>
+
+  <script>
+    const TEMPLATE = "javascript:(async()=>{const TARGET_URL='__PREVIEW_TARGET_URL__';if(!/(^|\\.)mai-notes\\.com$/i.test(location.hostname)){alert('請在 mai-notes.com 的譜面頁面使用此書籤。');return;}const input=document.getElementById('simaiInput');const simai=input&&typeof input.value==='string'?input.value.trim():'';if(!simai){alert('此頁面找不到 simai 譜面資料，請先進入某首曲目的譜面頁面。');return;}const info=document.getElementById('songInfoSection');const ds=info?info.dataset:{};const fallbackTitle=document.title.replace(/\\s*-\\s*maiノーツ.*$/i,'').trim()||'Mainote Chart';const payload={v:1,src:'mainote',url:location.href,id:ds.chartId||'',title:ds.songTitle||fallbackTitle,artist:ds.songArtist||'',diff:ds.difficulty||'MASTER',lv:ds.level||'',bpm:ds.bpm||'',ver:ds.version||'',des:ds.designer||'',simai,};try{const json=JSON.stringify(payload);const bytes=typeof CompressionStream==='function'?new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()):new TextEncoder().encode(json);let bin='';for(let i=0;i<bytes.length;i++){bin+=String.fromCharCode(bytes[i]);}const encoded=btoa(bin).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');location.href=TARGET_URL+'#import='+encoded;}catch(err){alert('打包譜面資料失敗：'+(err&&err.message?err.message:err));}})();";
+    const customUrlInput = document.getElementById('customUrl');
+    const customLink = document.getElementById('customLink');
+    const customCode = document.getElementById('customCode');
+
+    function updateCustom() {
+      const url = (customUrlInput.value || '').trim();
+      const bm = TEMPLATE.replaceAll('__PREVIEW_TARGET_URL__', url);
+      customLink.href = bm;
+      customCode.value = bm;
+    }
+    customUrlInput.addEventListener('input', updateCustom);
+
+    async function copyText(id, btn) {
+      const el = document.getElementById(id);
+      el.select();
+      await navigator.clipboard.writeText(el.value);
+      const orig = btn.textContent;
+      btn.textContent = '已複製！';
+      setTimeout(() => (btn.textContent = orig), 1400);
+    }
+  </script>
+</body>
+</html>

@@ -37,4 +37,8 @@ npm --prefix preview-api run build
 
 # 啟動本機開發伺服器 (http://127.0.0.1:4173/preview/)
 npm --prefix preview-api run dev
+
+# 書籤建置與跨子專案合約測試
+npm --prefix bookmarklet run build
+npm --prefix bookmarklet test
 ```
